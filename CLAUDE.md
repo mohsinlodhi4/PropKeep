@@ -603,6 +603,8 @@ Explain what the next phase will implement.
 
 Update `docs/progress.md` with the same information.
 
+Confirm that `docs/task-ledger.md` reflects the phase status: every task in the phase is `[x]`, `[-]` or `[!]` with a reason.
+
 Do not proceed to the next phase automatically without presenting the completion report and allowing review.
 
 ---
@@ -679,6 +681,33 @@ Update the relevant documentation.
 
 Never leave documentation describing functionality that does not exist.
 
+## 9.1 Task Ledger — Mandatory
+
+`docs/task-ledger.md` is the single source of truth for what is done and what is left, broken down as
+**Phase → Feature → Task**. Each task has a **Dev** status and a separate **Test** status. A task is done only when both are done.
+
+Status markers: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked · `[-]` not applicable.
+
+**Before working on a feature or task:**
+
+1. Read `docs/task-ledger.md` and confirm the task exists. If it does not, add it under the correct phase and feature with the next free ID (`P<phase>.F<feature>.T<task>`).
+2. Check that the task's dependencies (earlier tasks, noted blockers) are complete.
+3. Mark the task's **Dev** column `[~]`.
+
+**After working on a feature or task:**
+
+1. Mark **Dev** `[x]` once the code, config or migration is written.
+2. Write and run the relevant tests. Mark **Test** `[x]` only after they were actually executed and passed.
+3. Record the evidence in **Notes**: test file path or command. For a blocked test, mark `[!]` and state the exact missing prerequisite.
+4. Add any newly discovered work or technical debt as new task rows. Never do untracked work silently.
+5. Update the "Last updated" line and the phase summary table when a phase's status changes.
+
+Rules:
+
+- Never tick a task `[x]` in the Test column for a test that was not executed.
+- Never renumber task IDs. Retire a task with `[-]` and a note.
+- Keep the ledger consistent with `docs/progress.md`. The ledger tracks tasks; progress.md holds the phase completion reports.
+
 ---
 
 # 10. Git and Change Management
@@ -714,14 +743,16 @@ Follow this exact workflow:
 3. Present the architecture review.
 4. Prepare the implementation plan.
 5. Wait for approval to begin Phase 1.
-6. Implement Phase 1.
-7. Execute the relevant tests.
-8. Fix failures.
-9. Verify the application still runs.
-10. Update documentation.
-11. Present the phase completion report.
-12. Wait for approval before starting the next phase.
-13. Repeat until all phases are complete.
+6. Before each feature/task: update `docs/task-ledger.md` (mark `[~]`, add missing tasks) — see section 9.1.
+7. Implement the phase task by task.
+8. Execute the relevant tests.
+9. Fix failures.
+10. Verify the application still runs.
+11. After each feature/task: update `docs/task-ledger.md` (Dev/Test status and test evidence).
+12. Update documentation.
+13. Present the phase completion report.
+14. Wait for approval before starting the next phase.
+15. Repeat until all phases are complete.
 
 If a test fails:
 
