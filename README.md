@@ -14,6 +14,7 @@ Expo (React Native + TypeScript) client, Supabase (Postgres + RLS + Auth + Stora
 | [docs/architecture-decisions.md](docs/architecture-decisions.md) | Accepted decisions (take precedence over the baseline) |
 | [docs/implementation-plan.md](docs/implementation-plan.md) | Phases, schema plan, risks |
 | [docs/testing-strategy.md](docs/testing-strategy.md) | Test layers and authorization matrix |
+| [docs/phase-requirements.md](docs/phase-requirements.md) | Required tasks, tests and completion criteria per phase |
 | [docs/task-ledger.md](docs/task-ledger.md) | Phase → feature → task checklist (dev + test status) |
 | [docs/progress.md](docs/progress.md) | Phase completion reports |
 | [docs/expo-agent-notes.md](docs/expo-agent-notes.md) | Expo SDK 58 conventions (from the Expo template) |
