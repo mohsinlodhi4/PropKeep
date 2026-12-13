@@ -8,10 +8,10 @@ import { svg, ownerDashboard, rentTracker, repairApproval, repairCompleted, tena
 
 // ── Edit your outreach contact details here ────────────────────────────────
 const CONTACT = {
-  name: '[Your name]',
-  email: '[your.email@company.com]',
-  phone: '[+00 000 0000000]',
-  web: '[propkeep website]',
+  name: 'Mohsin Khan Lodhi',
+  email: 'mohsinlodhi4@gmail.com',
+  phone: '+92 335 3102511',
+  web: 'https://mohsinlodhi4.github.io/',
 };
 // ───────────────────────────────────────────────────────────────────────────
 
