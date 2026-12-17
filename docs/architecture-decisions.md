@@ -147,3 +147,17 @@ Each ADR records context, the decision, and consequences. Source documents:
   - ESLint forbids importing `@supabase/supabase-js` or `@/lib/supabase` from `src/app` and `src/components`, and forbids privileged-key literals in `src/`.
   - Toolchain: Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6 (strict + `noUncheckedIndexedAccess`), Jest 30 + jest-expo, RNTL 14. **Node ≥ 22.13 required** (pinned in `.nvmrc` = 24.18.0 and `engines`).
 - **Consequences:** Clear URLs per role, enforced UI/service separation.
+
+## ADR-020 — Database conventions and local seed data (Phase 2A)
+
+- **Status:** Accepted (2026-12-17, Phase 2A)
+- **Context:** The first migration fixes patterns every later table will follow, and the user asked for seed data. Project rules forbid committing passwords or credentials, even for local demo accounts.
+- **Decision:**
+  - **Authorization helpers live in schema `private`**, which PostgREST does not expose, so they cannot be called as API endpoints. They are `SECURITY DEFINER STABLE` with `search_path = ''` (risk S4) and executable by `authenticated` only.
+  - **Defence in depth on top of RLS:** `anon` gets no table privileges at all; clients get no INSERT/UPDATE/DELETE on tables written only by trusted functions (`organization_members`, `invitations`, `activity_log`, `currencies`); UPDATE is granted per column where users may edit (`profiles.full_name/phone`; organization name, currency, timezone, approval threshold). Policies are scoped `to authenticated`.
+  - **Function privileges are revoked explicitly** from `public`/`anon` (Postgres and Supabase grant EXECUTE by default); a schema test asserts `anon` can execute no function in `public`/`private`.
+  - **Profile visibility:** self; owners and caretakers see all members of their organizations; any member sees the owners and caretakers of their organizations. Tenants never see other tenants (risk S6).
+  - **Invitations cannot grant `owner`** (CHECK constraint). Co-owners are out of MVP scope.
+  - **Seed data** (`supabase/seed.sql`) is synthetic, uses the reserved `.test` email domain, and mirrors the authorization test fixture. Seed users are inserted **without a usable password**; `npm run db:seed` sets a local-only password from `SEED_DEMO_PASSWORD` in the git-ignored `.env.seed.local`, generated if missing. It is kept out of `.env.local` because Expo loads every variable there into its own process. Scripts and tests read local keys from `npx supabase status` at runtime and refuse non-local URLs (`scripts/lib/local-supabase.cjs`).
+  - pgTAP tests build their own fixture (independent IDs) inside a rolled-back transaction; integration tests create and delete their own users. Neither depends on the seed.
+- **Consequences:** New tables must add RLS, `to authenticated` policies and explicit privilege revokes in the same migration; the schema tests fail otherwise. The seed is extended phase by phase (properties, leases, …) along the same fixture.

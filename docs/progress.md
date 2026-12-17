@@ -3,8 +3,8 @@
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Documentation & architecture review | COMPLETE (approved 2026-12-13) |
-| 1 | Project foundation | NEEDS REVIEW (on-device launch not yet verified) |
-| 2 | Database & authentication | Not started |
+| 1 | Project foundation | COMPLETE (approved 2026-12-17; on-device checks deferred) |
+| 2 | Database & authentication | IN PROGRESS |
 | 3 | Properties & units | Not started |
 | 4 | Tenants, caretakers & leases | Not started |
 | 5 | Rent & payments | Not started |
@@ -13,6 +13,18 @@
 | 8 | Notifications | Not started |
 | 9 | Dashboard & reports | Not started |
 | 10 | QA & Android release | Not started |
+
+---
+
+## Phase 2 — Interim status (2026-12-17, in progress)
+
+Not a completion report: that comes when Phase 2 ends.
+
+- **2A done:** local Supabase (CLI 3.6.0), core schema migration (6 tables, RLS everywhere, `private` helper schema, `create_organization` / `get_my_memberships`), generated types, synthetic seed data with local-only passwords (ADR-020), npm `db:*` / `test:db` / `test:integration` scripts.
+- **Tests (executed):** `npm run test:db` 57 PASS · `npm run test:integration` 13 PASS · `npm run check` PASS (99 unit tests) · `npm run db:reset` clean.
+- **Next:** 2B, the auth UI (P2.F4 → P2.F6): register, login, logout, session persistence, OTP password reset, onboarding, role-based navigation.
+- **Every Supabase command** run is recorded in `docs/supabase-command-log.txt`.
+- **To resume:** Docker Desktop running → `npm run db:start` → Node 24 (`nvm use 24.18.0`).
 
 ---
 
@@ -117,10 +129,14 @@ None (Phase 2).
 ### 7. Remaining Issues
 - On-device launch not verified (needs Android tooling).
 - `npm audit`: 3 moderate advisories in `minimatch` via `@expo/fingerprint` (build-time tooling, not shipped in the app). The only automatic fix downgrades Expo to SDK 52 — not applied; revisit on the next Expo patch.
-- Nothing is committed to git yet (awaiting your request to commit).
+- ~~Nothing is committed to git yet.~~ Superseded: Phase 1 was committed (`e39c0d0`…`1de19aa`).
 
 ### 8. Phase Status
 **NEEDS REVIEW** — all automated checks pass; on-device launch pending Android tooling.
+
+**Approved 2026-12-17 → COMPLETE**, with deferrals: on-device launch (P1.F6) before Phase 6; live Supabase connection (P1.F3.T6) verified in Phase 2; `npm audit` moderate advisories in build tooling accepted. Re-verified that day: `npm run check` (11 suites / 99 tests PASS) and the web build renders the configuration screen with no console errors.
+
+**Update 2026-12-17 (Phase 2 start):** the deferred live-connection check (P1.F3.T6) now PASSES against the local Supabase stack — the welcome screen shows "Connected to server".
 
 ### 9. Next Phase
 Phase 2A — Supabase local setup (`supabase init`), migrations for currencies, profiles, organizations, organization_members, invitations, activity_log; authorization helper functions; `create_organization()` RPC; RLS on every table; pgTAP + multi-user integration tests. Phase 2B — register/login/logout, session persistence, OTP password reset, role resolution and role-based navigation. **Requires Docker Desktop running.**

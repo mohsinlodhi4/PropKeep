@@ -13,8 +13,15 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "test:watch": "jest --watch",
+    "test": "jest --selectProjects unit",
+    "test:watch": "jest --selectProjects unit --watch",
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "test:db": "supabase test db",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset && npm run db:seed",
+    "db:seed": "node scripts/seed-dev-passwords.mjs",
+    "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts",
     "bundle:android": "expo export --platform android --output-dir dist-check",
     "check": "npm run typecheck && npm run lint && npm test"
   },
@@ -54,6 +61,7 @@
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
+    "supabase": "^3.6.0",
     "typescript": "~6.0.3"
   }
 }

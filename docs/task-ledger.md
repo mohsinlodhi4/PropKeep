@@ -4,7 +4,7 @@ The single source of truth for **what is done and what is left**, broken down as
 **Phase → Feature → Task**. Every task is tracked twice: once for **development** and once for **testing**.
 A task is only *done* when both are done.
 
-_Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next: Phase 2_
+_Last updated: 2026-12-17 · Current phase: **Phase 2 (IN PROGRESS)** — 2A (DB, RLS, seed) done; next: **P2.F4.T1** (Phase 2B auth UI)_
 
 ---
 
@@ -41,8 +41,8 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 | Phase | Name | Status |
 |---|---|---|
 | P0 | Documentation & architecture review | ✅ COMPLETE |
-| P1 | Project foundation | 🟡 NEEDS REVIEW — on-device launch blocked |
-| P2 | Database & authentication | ⬜ Not started |
+| P1 | Project foundation | ✅ COMPLETE — approved 2026-12-17; on-device checks deferred (P1.F6) |
+| P2 | Database & authentication | 🔵 IN PROGRESS |
 | P3 | Properties & units | ⬜ Not started |
 | P4 | Tenants, caretakers & leases | ⬜ Not started |
 | P5 | Rent & payments | ⬜ Not started |
@@ -69,7 +69,9 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 
 ---
 
-## P1 — Project foundation 🟡
+## P1 — Project foundation ✅
+
+> Approved 2026-12-17 with deferrals: P1.F6 (on-device launch) waits for Android tooling, required before Phase 6; P1.F3.T6 is re-verified in P2.F1; `npm audit` moderate advisories in build tooling accepted.
 
 ### P1.F1 Repository & documentation hygiene
 
@@ -99,7 +101,7 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 | P1.F3.T3 | Chunked SecureStore session storage (ADR-017) | [x] | [x] | `__tests__/lib/secure-session-storage.test.ts` |
 | P1.F3.T4 | Supabase client singleton + AppState token refresh | [x] | [x] | `__tests__/lib/supabase-client.test.ts` |
 | P1.F3.T5 | Connection health check service + hook | [x] | [x] | `__tests__/features/connection-service.test.ts` |
-| P1.F3.T6 | Live connection to a real Supabase project | [-] | [!] | Blocked: no local stack (Docker not running) / no hosted project. Re-verify in P2.F1 |
+| P1.F3.T6 | Live connection to a real Supabase project | [-] | [x] | Verified 2026-12-17 against the local stack: web build shows "Connected to server" (Auth health check), no console errors |
 
 ### P1.F4 Navigation
 
@@ -133,42 +135,45 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 
 ---
 
-## P2 — Database & authentication ⬜
+## P2 — Database & authentication 🔵
 
 ### P2.F1 Local Supabase & migration tooling
 
 | ID | Task | Dev | Test | Notes |
 |---|---|---|---|---|
-| P2.F1.T1 | Add `supabase` CLI dev dependency, `supabase init`, config | [ ] | [ ] | Requires Docker Desktop running |
-| P2.F1.T2 | npm scripts: `db:reset`, `test:db`, `db:types`, `test:integration` | [ ] | [ ] | |
-| P2.F1.T3 | Generated DB types in `src/types/database.ts` | [ ] | [ ] | |
-| P2.F1.T4 | Jest integration project (node env, reads local keys at runtime) | [ ] | [ ] | |
-| P2.F1.T5 | Schema test: every `public` table has RLS enabled | [ ] | [ ] | pgTAP |
+| P2.F1.T1 | Add `supabase` CLI dev dependency, `supabase init`, config | [x] | [x] | supabase CLI 3.6.0; `npx supabase start` → 10 containers healthy; API/Studio/Mailpit respond. Commands logged in `docs/supabase-command-log.txt`; README section added |
+| P2.F1.T2 | npm scripts: `db:reset`, `test:db`, `db:types`, `test:integration` | [x] | [x] | All run 2026-12-17: `db:reset` (incl. `db:seed`), `db:types`, `test:db`, `test:integration`; plus `db:start`/`db:stop`. `npm test` now = unit project only |
+| P2.F1.T3 | Generated DB types in `src/types/database.ts` | [x] | [x] | `npm run db:types` → `src/types/database.ts`; `npm run typecheck` PASS; typed client used in integration tests. Regenerate after each migration |
+| P2.F1.T4 | Jest integration project (node env, reads local keys at runtime) | [x] | [x] | `jest.config.js` projects unit/integration (`jest-expo/node`); keys read at runtime via `scripts/lib/local-supabase.cjs` (refuses non-local URLs); `npm run test:integration` (13 PASS) |
+| P2.F1.T5 | Schema test: every `public` table has RLS enabled | [x] | [x] | `supabase/tests/database/01_schema.test.sql` (also: anon has no grants, SECURITY DEFINER pins search_path, anon executes nothing). Mutation check: disabling RLS on one table is flagged |
+| P2.F1.T6 | Tech debt: `npm audit` 22 moderate (glob/minimatch via jest + @expo/fingerprint; dev/build tooling only, not shipped) | [!] | [-] | Blocked on upstream: no non-breaking fix available yet (only `npm audit fix --force`, which downgrades Expo). Not a Phase 2 blocker; revisit on next Expo/Jest patch. Found 2026-12-17 after new advisories; not caused by the supabase CLI. Fix only via non-breaking upgrades (revisit on next Expo/Jest patch) |
+| P2.F1.T7 | Disable unused local `analytics` service in `supabase/config.jsonc` (Windows needs daemon on tcp:2375) | [x] | [x] | `npx supabase start` succeeded without it (2026-12-17) — see command log |
+| P2.F1.T8 | Synthetic dev seed: `supabase/seed.sql` (fixture users/orgs/members) + `db:seed` script that sets local-only passwords from `.env.local` | [x] | [x] | `supabase/seed.sql` + `scripts/seed-dev-passwords.mjs`; password in git-ignored `.env.seed.local`. Verified: 3 seed users signed in via API and saw only permitted rows; `npm run db:reset` end to end |
 
 ### P2.F2 Core schema & authorization helpers
 
 | ID | Task | Dev | Test | Notes |
 |---|---|---|---|---|
-| P2.F2.T1 | `currencies` reference table + seed | [ ] | [ ] | ADR-006 |
-| P2.F2.T2 | `profiles` + trigger on `auth.users` insert | [ ] | [ ] | |
-| P2.F2.T3 | `organizations` (base_currency, timezone, approval threshold) | [ ] | [ ] | |
-| P2.F2.T4 | `organization_members` (owner/caretaker/tenant) | [ ] | [ ] | ADR-004 |
-| P2.F2.T5 | `invitations` table (code hash, expiry, single use) | [ ] | [ ] | ADR-009; flows in P4 |
-| P2.F2.T6 | `activity_log` (insert-only) | [ ] | [ ] | ADR-012 |
-| P2.F2.T7 | Authorization helper functions (`is_org_member`, `has_org_role`, …) | [ ] | [ ] | SECURITY DEFINER, `search_path=''` |
-| P2.F2.T8 | RLS policies for all P2 tables | [ ] | [ ] | pgTAP + integration |
-| P2.F2.T9 | `create_organization()` RPC (creator becomes owner) | [ ] | [ ] | ADR-005 |
-| P2.F2.T10 | `get_my_memberships()` for role resolution | [ ] | [ ] | |
+| P2.F2.T1 | `currencies` reference table + seed | [x] | [x] | supabase/migrations/20261217132858_core_schema.sql; 13 currencies; `npm run test:db` (57 PASS) |
+| P2.F2.T2 | `profiles` + trigger on `auth.users` insert | [x] | [x] | Trigger `private.handle_new_user`; profile visibility rule `private.can_view_profile` (S6); `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) (signUp → profile) |
+| P2.F2.T3 | `organizations` (base_currency, timezone, approval threshold) | [x] | [x] | Timezone validated by trigger; only name/base_currency/timezone/threshold updatable; `npm run test:db` (57 PASS) |
+| P2.F2.T4 | `organization_members` (owner/caretaker/tenant) | [x] | [x] | PK (organization_id, user_id); no client write privileges; `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) |
+| P2.F2.T5 | `invitations` table (code hash, expiry, single use) | [x] | [x] | Table + constraints only (role ∈ caretaker/tenant, expiry, accepted/revoked consistency); `tenant_id` FK in P4.F1.T3; `npm run test:db` (57 PASS) |
+| P2.F2.T6 | `activity_log` (insert-only) | [x] | [x] | Insert/update/delete revoked from clients; owners read; `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) (forge attempt → 42501) |
+| P2.F2.T7 | Authorization helper functions (`is_org_member`, `has_org_role`, …) | [x] | [x] | `private.is_org_member`, `private.has_org_role`, `private.can_view_profile` — schema `private` not exposed by the API; `npm run test:db` (57 PASS) |
+| P2.F2.T8 | RLS policies for all P2 tables | [x] | [x] | All 6 tables, `to authenticated` only; `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) |
+| P2.F2.T9 | `create_organization()` RPC (creator becomes owner) | [x] | [x] | Validates name/currency/timezone (P0001 → AppError 'validation'); writes activity_log; `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) |
+| P2.F2.T10 | `get_my_memberships()` for role resolution | [x] | [x] | SECURITY INVOKER (RLS-limited); `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) |
 
 ### P2.F3 Authorization tests
 
 | ID | Task | Dev | Test | Notes |
 |---|---|---|---|---|
-| P2.F3.T1 | Fixture: 2 orgs, owner/caretaker/tenant, unaffiliated, anon | [ ] | [ ] | Synthetic data only |
-| P2.F3.T2 | Organization isolation (read/write other org denied) | [ ] | [ ] | |
-| P2.F3.T3 | Self-escalation attempts (insert/update own membership) denied | [ ] | [ ] | |
-| P2.F3.T4 | RPC called without/with wrong membership denied | [ ] | [ ] | |
-| P2.F3.T5 | Anonymous access denied everywhere | [ ] | [ ] | |
+| P2.F3.T1 | Fixture: 2 orgs, owner/caretaker/tenant, unaffiliated, anon | [x] | [x] | pgTAP fixture in `02_rls_core.test.sql`; integration fixture creates/deletes its own users. Synthetic only |
+| P2.F3.T2 | Organization isolation (read/write other org denied) | [x] | [x] | `02_rls_core.test.sql` (owner/caretaker/tenant/other-org blocks), `npm run test:integration` (13 PASS) |
+| P2.F3.T3 | Self-escalation attempts (insert/update own membership) denied | [x] | [x] | Promote-self, insert-self (own org / other org), forge activity log → 42501; `npm run test:db` (57 PASS), `npm run test:integration` (13 PASS) |
+| P2.F3.T4 | RPC called without/with wrong membership denied | [x] | [x] | create_organization: anon, no user id, invalid input → denied/rejected. ID-taking RPCs (invitations, P4) get wrong-org tests in P4.F2.T6 |
+| P2.F3.T5 | Anonymous access denied everywhere | [x] | [x] | anon: every table → 42501, both RPCs → 42501 (pgTAP + API); schema test: anon has no grants |
 
 ### P2.F4 Registration, login & logout
 
@@ -249,6 +254,7 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 |---|---|---|---|---|
 | P4.F1.T1 | `tenants` table (optional `user_id`) + RLS | [ ] | [ ] | ADR-003 |
 | P4.F1.T2 | Tenant list / create / edit / archive screens | [ ] | [ ] | |
+| P4.F1.T3 | Add FK `invitations.tenant_id → tenants` (composite, same org) | [ ] | [ ] | Column created in P2 without FK because `tenants` did not exist yet |
 
 ### P4.F2 Invitations
 
@@ -268,6 +274,7 @@ _Last updated: 2026-12-13 · Current phase: **Phase 1 (NEEDS REVIEW)** → next:
 | P4.F3.T1 | `property_assignments` table + RLS | [ ] | [ ] | |
 | P4.F3.T2 | Invite caretaker + assign/unassign properties UI | [ ] | [ ] | |
 | P4.F3.T3 | Caretaker sees only assigned properties (RLS tests) | [ ] | [ ] | |
+| P4.F3.T4 | `activity_log` read policy for caretakers (assigned properties only) | [ ] | [ ] | Phase 2 policy is owners-only (ADR-012) |
 
 ### P4.F4 Leases
 

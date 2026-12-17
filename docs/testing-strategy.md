@@ -68,3 +68,8 @@ db:types          supabase gen types typescript --local > src/types/database.ts
 
 ## 7. Secrets in tests
 Integration tests read the local anon and service-role keys from `npx supabase status -o env` at runtime (local-only keys). They are never committed and never placed under `EXPO_PUBLIC_*`. Hosted project keys are never used by automated tests.
+
+## 8. Implemented (Phase 2A, 2026-12-17)
+- Database tests: `supabase/tests/database/01_schema.test.sql` (schema-wide guarantees: RLS on every public table, no anon grants, pinned search_path, no anon EXECUTE) and `02_rls_core.test.sql` (role matrix for Phase 2 tables).
+- Integration tests: `__tests__/integration/` (Jest project `integration`, `jest-expo/node` preset). Helpers create synthetic users with random passwords and delete them afterwards.
+- Seed: `npm run db:reset` loads `supabase/seed.sql`; demo passwords per ADR-020.

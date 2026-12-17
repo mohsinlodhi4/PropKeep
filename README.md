@@ -42,6 +42,38 @@ copy .env.example .env.local   # then fill in the values (see below)
 
 Without these values the app starts and shows a "Configuration required" screen.
 
+### Local Supabase backend
+
+The backend runs locally in Docker, managed by the Supabase CLI (a dev dependency; configuration in [supabase/config.jsonc](supabase/config.jsonc)). Docker Desktop must be running.
+
+```powershell
+npm run db:start       # start the stack (first run downloads ~7 GB of images)
+npx supabase status    # local URLs and keys (publishable key → .env.local)
+npm run db:reset       # rebuild the DB from migrations + seed, then set demo passwords
+npm run db:types       # regenerate src/types/database.ts after changing a migration
+npm run db:stop        # stop; data is kept
+```
+
+- **Schema:** SQL migrations in [supabase/migrations/](supabase/migrations/). Row Level Security is enabled on every table; authorization helpers live in the `private` schema (not exposed by the API).
+- **Seed data:** [supabase/seed.sql](supabase/seed.sql) creates synthetic demo users and two demo organizations. It contains no passwords. `npm run db:seed` (run automatically by `db:reset`) sets a local-only password on every seed user, taken from `SEED_DEMO_PASSWORD` in the git-ignored `.env.seed.local`, and generates one there if missing.
+
+| Demo account (`@propkeep.test`) | Organization | Role |
+|---|---|---|
+| `owner.a` | Greenfield Rentals (Demo), PKR | Owner |
+| `caretaker.a` | Greenfield Rentals (Demo) | Caretaker |
+| `tenant.a1`, `tenant.a2` | Greenfield Rentals (Demo) | Tenant |
+| `owner.b` | Harbour View Homes (Demo), GBP | Owner |
+| `tenant.b1` | Harbour View Homes (Demo) | Tenant |
+| `unaffiliated` | — | none |
+
+| Service | URL |
+|---|---|
+| API (used by the app) | http://127.0.0.1:54321 |
+| Studio (admin UI) | http://127.0.0.1:54323 |
+| Mailpit (catches local emails) | http://127.0.0.1:54324 |
+
+Restart the Expo dev server after changing `.env.local`. Every Supabase command run during development, with its purpose, is logged in [docs/supabase-command-log.txt](docs/supabase-command-log.txt).
+
 ## Running
 
 ```powershell
@@ -54,8 +86,10 @@ npm run android        # local development build on emulator/device (needs JDK +
 ```powershell
 npm run typecheck      # tsc --noEmit (strict)
 npm run lint           # ESLint (expo config + security/import guardrails)
-npm test               # Jest unit, component and navigation tests
+npm test               # Jest unit, component and navigation tests (no backend needed)
 npm run check          # all three
+npm run test:db        # pgTAP database & RLS tests (local Supabase running)
+npm run test:integration # API-level auth/isolation tests (local Supabase running)
 npm run bundle:android # verifies the Android JS bundle compiles (no SDK needed)
 ```
 

@@ -1,0 +1,266 @@
+PropKeep - Supabase command log
+================================
+
+What this file is
+-----------------
+A running history of every Supabase command run on this machine for PropKeep,
+with the time it was run, why it was run, and what happened. Newest entries are
+at the bottom. It is meant both as an audit trail and as a learning aid.
+
+No keys, passwords or tokens are ever written here. Local keys are printed by
+`npx supabase status` on your own machine whenever you need them.
+
+Timestamps are local time (Pakistan, UTC+05:00).
+
+
+Supabase in 60 seconds (for a first-time user)
+----------------------------------------------
+Supabase is an open-source "backend in a box" built around PostgreSQL:
+
+  - Postgres database   - where all PropKeep data lives (tables, functions).
+  - Auth (GoTrue)        - sign-up, login, sessions, password-reset emails.
+  - PostgREST / API      - turns tables and SQL functions into a REST API that
+                           the app calls through the supabase-js library.
+  - Row Level Security   - Postgres rules that decide, per row, who may read or
+                           write it. This is PropKeep's real authorization.
+  - Storage              - file buckets (documents, photos), also guarded by RLS.
+  - Studio               - a web admin UI to browse tables, run SQL, see users.
+  - Mailpit (Inbucket)   - a fake mail inbox that catches emails sent locally,
+                           so no real email is ever sent during development.
+
+In the cloud, Supabase runs all of this for you. For development we run the
+same pieces on this machine instead, as Docker containers.
+
+How we run it locally
+---------------------
+The Supabase CLI (an npm dev dependency, run as `npx supabase ...`) starts,
+stops and configures those containers for us. It reads `supabase/config.jsonc`
+and applies the SQL files in `supabase/migrations/` in name order.
+
+Why there is no docker-compose.yml:
+  The CLI generates and manages its own containers, versions and networking.
+  A hand-written compose file would duplicate that, drift from the versions
+  the CLI expects, and break `supabase db reset`, type generation and the test
+  commands. The organized, version-controlled configuration is the
+  `supabase/` folder instead:
+    supabase/config.jsonc  - ports, auth settings, which services run
+    supabase/migrations/   - the database schema, as ordered SQL files
+    supabase/seed.sql      - synthetic demo data loaded after migrations
+    supabase/tests/        - pgTAP database/RLS tests
+  To see the containers the CLI created: `docker ps --filter name=supabase`.
+
+Everyday commands (cheat sheet)
+-------------------------------
+  npx supabase start       Start the local stack (first run downloads images).
+  npx supabase status      Show local URLs and keys for the running stack.
+  npx supabase stop        Stop the stack; your data is kept in Docker volumes.
+  npx supabase db reset    Wipe the local DB, re-run all migrations + seed.
+  npx supabase migration new <name>   Create an empty, timestamped SQL file.
+  npx supabase test db     Run the pgTAP tests in supabase/tests/.
+  npx supabase gen types typescript --local   Generate TS types from the schema.
+
+  PropKeep npm shortcuts (prefer these):
+  npm run db:start         = npx supabase start
+  npm run db:stop          = npx supabase stop
+  npm run db:reset         Rebuild the DB from migrations + seed, then set
+                           demo passwords (password in .env.seed.local).
+  npm run db:seed          Only (re)set the demo passwords.
+  npm run db:types         Regenerate src/types/database.ts after a migration.
+  npm run test:db          pgTAP database / RLS tests.
+  npm run test:integration API-level tests against the local stack.
+
+  Demo accounts (synthetic, local only), password = SEED_DEMO_PASSWORD in
+  .env.seed.local:
+    owner.a@propkeep.test  caretaker.a@propkeep.test  tenant.a1@propkeep.test
+    tenant.a2@propkeep.test  owner.b@propkeep.test  tenant.b1@propkeep.test
+    unaffiliated@propkeep.test
+
+
+Command history
+===============
+
+[2026-12-17 16:37:42]  npm install --save-dev supabase
+  Why:     Installs the Supabase CLI into this project only (not globally), so
+           everyone working on PropKeep uses the same CLI version, pinned in
+           package.json / package-lock.json. Run it afterwards as `npx supabase`.
+  Result:  OK - supabase 3.6.0 added to devDependencies. The npm package
+           downloads the native CLI binary for Windows (@supabase/cli-windows-x64).
+           Dev-only: it never ships inside the Android app.
+  Learn:   A global install (`npm i -g supabase`) is not supported by Supabase;
+           project-local + npx is the recommended setup.
+
+[2026-12-17 16:38:43]  npx supabase --version
+  Why:     Confirm the CLI binary was downloaded and runs on this machine.
+  Result:  3.6.0
+
+[2026-12-17 16:39:22]  npx supabase init
+  Why:     Creates the `supabase/` folder that describes our local backend:
+           config.jsonc (settings for every service), README.md and a
+           .gitignore for local CLI state. Migrations and tests go here later.
+  Result:  OK - supabase/config.jsonc created (project_id "PropKeep";
+           API 54321, database 54322, Studio 54323, Mailpit 54324; Postgres 17).
+           The CLI also offered an "experimental faster stack". Not used: we
+           stay on the stable default stack while learning; it can be revisited.
+  Learn:   CLI v3 uses config.jsonc (JSON with comments). Older tutorials show
+           supabase/config.toml - same settings, older format.
+
+[2026-12-17 16:39:45]  (edit) supabase/config.jsonc -> analytics.enabled = false
+  Why:     Not a command - a config change. The analytics (log collection)
+           containers need the Docker daemon exposed on tcp://localhost:2375
+           on Windows and cost RAM. Logs are still visible via `docker logs`.
+
+[2026-12-17 16:39:59]  npx supabase start
+  Why:     Starts the whole local Supabase backend as Docker containers, using
+           supabase/config.jsonc. The first run downloads the images.
+  Result:  OK after ~13 min (16:39:59 -> 16:52:52; almost all of it the
+           one-time image download, ~7 GB of images). Later starts take seconds.
+           10 containers running, all named *_PropKeep:
+             supabase_db        Postgres 17 database          (port 54322)
+             supabase_kong      API gateway, single entry URL (port 54321)
+             supabase_auth      Auth / GoTrue: users, logins
+             supabase_rest      PostgREST: tables -> REST API
+             supabase_realtime  live change streams
+             supabase_storage   file buckets
+             supabase_pg_meta   used by Studio to inspect the DB
+             supabase_studio    admin web UI                  (port 54323)
+             supabase_inbucket  Mailpit fake email inbox      (port 54324)
+             supabase_edge_runtime  Edge Functions (Deno)
+           Warning "no files matched pattern: supabase/seed.sql" is expected:
+           there is no seed data yet (added later in Phase 2).
+  Learn:   `docker ps --filter name=supabase` lists these containers.
+           `npx supabase stop` stops them and keeps the data; data survives
+           restarts of your PC as long as you don't delete Docker volumes.
+
+[2026-12-17 16:53:07]  npx supabase status -o env
+  Why:     Shows the URLs (and keys) of the running local stack. `-o env`
+           prints NAME=value lines that scripts can read.
+  Result:  OK. URLs:
+             API (what the app talks to)  http://127.0.0.1:54321
+             Studio (admin UI)            http://127.0.0.1:54323
+             Mailpit (caught emails)      http://127.0.0.1:54324
+             REST                         http://127.0.0.1:54321/rest/v1
+             Edge Functions               http://127.0.0.1:54321/functions/v1
+           Keys are NOT copied here. Run the command yourself to see them.
+  Learn:   Two kinds of key:
+             PUBLISHABLE_KEY (sb_publishable_...) - safe for the app. It
+               only identifies the project; RLS still decides what any
+               request may see.
+             SECRET_KEY / SERVICE_ROLE_KEY - bypass RLS entirely. Server-side
+               and test setup only. Never in the app, never in git.
+           Local keys are throw-away development keys, different from any
+           hosted project's keys.
+
+[2026-12-17 16:53:29]  npx supabase status -o env  ->  .env.local  (scripted)
+  Why:     Gives the app the local API URL and publishable key, so the Phase 1
+           "Server connection" check can talk to a real backend (task
+           P1.F3.T6). A small script copied only those two values into
+           .env.local as EXPO_PUBLIC_SUPABASE_URL and
+           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, without printing them.
+  Result:  OK. .env.local is git-ignored (confirmed with `git check-ignore`).
+  Learn:   Expo reads .env.local when the dev server starts and bakes
+           EXPO_PUBLIC_* values into the app bundle, so restart the dev server
+           after changing it.
+
+[2026-12-17 16:55:36]  (verification, no Supabase command) restart Expo web + open app
+  Why:     Prove the app really reaches the local backend: the welcome
+           screen calls the Auth health endpoint on http://127.0.0.1:54321.
+  Result:  OK - "Server connection: Connected to server". Studio
+           (http://127.0.0.1:54323) and Mailpit (http://127.0.0.1:54324)
+           both answer HTTP 200.
+  Learn:   Open Studio in your browser to explore. Today it is an empty
+           database: PropKeep's tables arrive as migrations in Phase 2.
+
+[2026-12-17 18:28:23]  npx supabase migration new core_schema
+  Why:     Creates an empty, timestamped SQL file in supabase/migrations/.
+           A migration is one step in the database's history; they are
+           applied in file-name order, so the timestamp sets the order.
+  Result:  OK - supabase/migrations/20261217132858_core_schema.sql
+  Learn:   The timestamp in the name is UTC (13:28 UTC = 18:28 here).
+           Never edit a migration that has already been applied to a shared
+           or hosted database; add a new migration instead. While a migration
+           exists only on your machine, editing it + `db reset` is fine.
+           What went into this one: tables currencies, profiles,
+           organizations, organization_members, invitations, activity_log;
+           Row Level Security on every table; helper functions in a
+           `private` schema (not reachable through the API); the RPCs
+           create_organization() and get_my_memberships().
+
+[2026-12-17 18:31:15]  npx supabase db reset
+  Why:     Rebuilds the local database from zero: drops everything, applies
+           every migration in order, then loads supabase/seed.sql. This is
+           how we prove the migrations work on a clean database.
+  Result:  OK in ~30 s. Applied 20261217132858_core_schema.sql, seeded
+           supabase/seed.sql (7 synthetic users, 2 organizations,
+           6 memberships, 2 activity-log rows).
+  Learn:   `db reset` DELETES all local data, including users you created
+           by hand. Use `npm run db:reset` instead: it does the same and
+           then runs `npm run db:seed` so the demo users can sign in.
+
+[2026-12-17 18:31:49]  npm run db:seed   (node scripts/seed-dev-passwords.mjs)
+  Why:     seed.sql deliberately gives the demo users no usable password,
+           so no password ever lands in git. This script uses the local
+           admin API to set one password on every @propkeep.test user.
+  Result:  OK - password set on 7 users. None existed yet, so a random one
+           was generated and saved as SEED_DEMO_PASSWORD in .env.local
+           (git-ignored). Open .env.local to see it.
+  Learn:   The script reads the local secret key from `supabase status` at
+           runtime and refuses to run against any non-local URL.
+           Demo accounts: owner.a / caretaker.a / tenant.a1 / tenant.a2 /
+           owner.b / tenant.b1 / unaffiliated  (all @propkeep.test).
+
+[2026-12-17 18:32:30]  (verification) sign in as 3 seed users via the public API
+  Why:     Check that RLS shows each person only what they should see.
+  Result:  owner.a      -> sees Org A only, 4 profiles, 4 member rows
+           tenant.a1    -> sees Org A, 3 profiles (self, owner, caretaker;
+                           NOT the other tenant), only own member row
+           unaffiliated -> sees no org, only own profile
+
+[2026-12-17 18:34:23]  npm run test:db   (npx supabase test db)
+  Why:     Runs the pgTAP database tests in supabase/tests/database/. pgTAP
+           is a Postgres testing framework: each file is SQL that checks
+           facts ("this query returns nothing", "this insert raises 42501").
+           Tests impersonate users exactly like the API does:
+             set local role authenticated;
+             set local request.jwt.claims to '{"sub":"<user id>", ...}';
+           and everything is rolled back at the end, so data is untouched.
+  Result:  First run FAILED 1 of 57 - not a database problem: a typo I made
+           while editing the test file (`$` instead of `$$`). Fixed.
+[2026-12-17 18:34:40]  npm run test:db   (re-run)
+  Result:  PASS - 57 tests: 16 schema checks (01_schema.test.sql) and
+           41 role-by-role authorization checks (02_rls_core.test.sql).
+  Learn:   Then, as a check on the checks, security was weakened on purpose
+           inside a rolled-back transaction (RLS switched off on one table;
+           a "show every profile" policy added). Both were detected.
+
+[2026-12-17 18:35:00]  npm run db:types
+           (npx supabase gen types typescript --local --schema public
+            > src/types/database.ts)
+  Why:     Reads the live local schema and writes matching TypeScript types,
+           so app code like supabase.from('organizations') knows every
+           column and RPC argument, and typos fail at compile time.
+  Result:  OK - src/types/database.ts (tables, the org_role enum, both RPCs).
+           Re-run this after every migration.
+  Learn:   The CLI suggests formatting the output with oxfmt. Not done:
+           it is a generated file and that would mean another dependency.
+
+[2026-12-17 18:37:13]  npm run db:seed   (re-run after a change)
+  Why:     The seed password was moved out of .env.local into a separate
+           git-ignored file, .env.seed.local. Reason: Expo loads EVERY
+           variable in .env.local into its own process (`expo lint` printed
+           SEED_DEMO_PASSWORD). Only EXPO_PUBLIC_* values reach the app, so it
+           never leaked, but app config and passwords should not share a file.
+  Result:  OK - same password, now read from .env.seed.local. Correction to
+           the 18:31:49 entry: the password now lives in .env.seed.local.
+
+[2026-12-17 18:38:30]  npm run test:integration
+  Why:     Jest tests that use the real public API (Auth + REST) the way the
+           app will: sign up, create an organization, then try to break the
+           rules as other users. Each run creates its own throw-away users
+           (random passwords, @int.test emails) and deletes them afterwards.
+  Result:  PASS - 13 tests. Afterwards: 0 test users and 0 test orgs left;
+           the 7 seed users and 2 demo orgs untouched.
+
+[2026-12-17 18:39:31]  npm run db:reset   (supabase db reset && npm run db:seed)
+  Why:     Check the one-command "start from scratch" path that you will use.
+  Result:  OK in 25 s: migration applied, seed loaded, demo passwords set.
+           npm run test:db afterwards: PASS (57).
